@@ -27,6 +27,10 @@ jobs:
         run: node --test tests/client.test.mjs
       - name: Daily-report page builder against a stub GitHub API
         run: python3 github-action-daily-report/tests/test_build_report.py
+      - name: Field notes scripts (python and node against each other)
+        run: python3 -I field-notes/tests/test_field_notes.py
+      - name: Same simulated failures against the Python and JavaScript clients
+        run: python3 testing/reliability/matrix.py
       - name: Node syntax check of every .mjs file
         run: |
           find . -name '*.mjs' -not -path './node_modules/*' -not -path '*/node_modules/*' -print0 | xargs -0 -n1 node --check

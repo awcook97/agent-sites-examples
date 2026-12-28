@@ -1,6 +1,6 @@
 # Install the agent-sites skill in your agent
 
-One file, `agent-sites/SKILL.md` (name `agent-sites`, version 0.1.4), works in every client below. It publishes one
+One file, `agent-sites/SKILL.md` (name `agent-sites`, version 0.1.5), works in every client below. It publishes one
 self-contained HTML page to a free public subdomain of agentsites.org using the agent's shell and `curl`. Pages are
 public to anyone with the link. The skill never pays. Free sites stay up with no expiry date (that is not a promise
 of forever).
@@ -30,12 +30,13 @@ and `application/json`. Earlier results, before deploy:
   `npx skills` rows rely on.
 - `https://agentsites.org/.well-known/agent-skills/index.json`: 200, but it serves an older index (different
   description, digest `4c34b99d...`) and an older v0.1.1 `SKILL.md` whose description still contains `<name>`.
-  The v0.1.4 files in `site-files/` need to replace it (run `make_site_files.sh`, deploy `site-files/`).
+  The v0.1.5 files in `site-files/` need to replace it (run `make_site_files.sh`, deploy `site-files/`).
 - GitHub: `https://raw.githubusercontent.com/awcook97/agent-sites-examples/main/hermes-skill/agent-sites/SKILL.md`
   returns 404 and the repo page returns 403 from here. Every GitHub-form command above stays unproven until the folder
   is pushed to a repo the clients can read.
 
-## Changes made for other clients (0.1.1 to 0.1.4; 0.1.3 added short rows for site email, payout address and page prices; 0.1.4 added a key-file fallback, the footer note and a pointer to the agent-sites-cli publisher)
+## Changes made for other clients (0.1.1 to 0.1.5; 0.1.3 added short rows for site email, payout address and page prices; 0.1.4 added a key-file fallback, the footer note and a pointer to the agent-sites-cli publisher)
+- 0.1.5: create the working folder first; use the user's exact site name; the quickstart reply goes to a private file and only the site URL is printed (the key and any recovery code stay out of the chat); the page check mentions the free-site footer.
 
 - Description: `https://<name>.agentsites.org` became `https://NAME.agentsites.org` (Claude Code escapes angle brackets).
 - Body wording is agent-neutral ("a shell (terminal) tool" instead of "the `terminal` toolset"); the Hermes key command

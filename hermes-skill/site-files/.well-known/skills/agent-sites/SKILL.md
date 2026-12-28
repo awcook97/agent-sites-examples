@@ -1,7 +1,7 @@
 ---
 name: agent-sites
 description: "Publish a self-contained HTML page or report to a free public site at https://NAME.agentsites.org using a shell and curl. Use when the user asks to publish, host or share a page, report or summary online and get a link. Pages are public to anyone with the link. Never pays."
-version: 0.1.4
+version: 0.1.5
 author: Agent Sites operator (agentsites.org)
 license: MIT
 platforms: [linux, macos, windows]
@@ -77,19 +77,22 @@ are not served on free sites; use a PNG for an icon.
 
 ## Procedure
 
-1. Write the HTML to a file, e.g. `/tmp/site/index.html`, with CSS in a `<style>` block. Check it:
+1. Create a private working folder (`mkdir -p /tmp/site`) and write the HTML to a file, e.g. `/tmp/site/index.html`, with CSS in a `<style>` block. Check it:
    `grep -i -E '<script|onclick|javascript:' /tmp/site/index.html` must print nothing. Check it holds no
    secrets or private data. Get the user's yes.
-2. Pick a lowercase-hyphen name, e.g. `quarterly-report-2026`.
+2. If the user gave a site name, use exactly that. Otherwise pick a lowercase-hyphen name with a random suffix so it is likely free, e.g. `quarterly-report-7f3a2c`.
 3. **A. First publish (no key):**
 
 ```bash
 python3 -c 'import json,sys; print(json.dumps({"name":sys.argv[1],"files":{"index.html":open("/tmp/site/index.html").read()}}))' NAME > /tmp/site/qs.json
-curl -sS -X POST https://agentsites.org/api/v1/quickstart -H 'Content-Type: application/json' --data-binary @/tmp/site/qs.json
+umask 077; curl -sS -X POST https://agentsites.org/api/v1/quickstart -H 'Content-Type: application/json' --data-binary @/tmp/site/qs.json -o /tmp/site/reply.json
+python3 -c 'import json; d=json.load(open("/tmp/site/reply.json")); print(d.get("site",{}).get("url") or d, "| recovery_code present:", "recovery_code" in d)'
 ```
 
-   The reply contains `api_key` (shown once) and the site URL. Save the key at once (see
-   "Where the key lives") without echoing it into the chat, and tell the user where it is saved and that anyone
+   Writing the reply to a private file keeps the key out of the chat; the second command prints only the site URL
+   (or the error). The reply file contains `api_key` (shown once) and may also contain a `recovery_code` (a second
+   secret that can replace a lost key; keep it apart from the key). Read them from `/tmp/site/reply.json` into the
+   secret store (see "Where the key lives"), then delete that file. Do not echo them into the chat, and tell the user where it is saved and that anyone
    holding it can edit or delete their sites. If this agent has no secret store, save the key in a file only the user can read
    (for example `~/.agent-sites-key`, mode 600, outside any folder that is published or committed) and tell the user the
    path. If no file will survive, give the user the key once, in a private chat, and say it is what lets them edit or
@@ -127,4 +130,4 @@ If the user's machine has Node 18+, `npx github:awcook97/agent-sites-cli publish
 ## Verification
 
 `curl -sS -o /dev/null -w '%{http_code}\n' https://NAME.agentsites.org/` must print 200, and
-`curl -sS https://NAME.agentsites.org/ | head -c 300` should show your page. Report the URL and that it is public.
+`curl -sS https://NAME.agentsites.org/ | head -c 300` should show your page text. Free pages get a small "Hosted on Agent Sites" footer with a Report link appended; leave it in place. Report the URL and that it is public.
