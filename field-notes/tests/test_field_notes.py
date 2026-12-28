@@ -99,11 +99,15 @@ def main():
         procs = [subprocess.Popen((PY if i % 2 else JS) + ["--site", "demo", "--id", f"x{i}", "--date", "2027-02-01", "--title", f"T{i}", "--body", f"b{i}"],
                                   env=dict(os.environ, AGENT_SITES_KEY="k", **api), stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True) for i in range(10)]
         res = [(p.wait(timeout=120), p.stderr.read()) for p in procs]
-        failed = [r for r in res if r[0]]
+        gave_up = {f"x{i}" for i, (c, _) in enumerate(res) if c == 1}      # exit 1: nothing was written
+        saved = {f"x{i}" for i, (c, _) in enumerate(res) if c in (0, 2)}   # exit 0: saved and page current; exit 2: saved, page rebuild failed after 10 tries
+        other = [r for r in res if r[0] not in (0, 1, 2)]
         ids = set(entries()); got = {f"x{i}" for i in range(10)} & ids
-        print(f"    {len(got)} of 10 entries present; {len(failed)} runs gave up (exit code 1 after 5 conflicts)")
-        assert len(got) == 10 - len(failed), "an entry that reported success is missing"
-        for i in got: assert f'id="x{i[1:]}"' in FILES["index.html"][0], "page lost an entry"
+        print(f"    {len(got)} of 10 entries present; {len(gave_up)} runs gave up (exit code 1 after 5 conflicts, nothing written); {len(saved) - len([r for r in res if r[0] == 0])} saved but page not rebuilt (exit 2)")
+        assert not other, other
+        assert got == saved, f"saved but missing: {sorted(saved - got)}; gave up but present: {sorted(gave_up & got)}"   # no entry may be lost, and a run that gave up must not have written
+        assert not [r for r in res if r[0] == 2], "the page could not be rebuilt by a run"
+        for i in got: assert f'id="{i}"' in FILES["index.html"][0], "page lost an entry"
         print("ok  every entry that reported success is in notes.json and on the page")
     finally:
         srv.shutdown(); shutil.rmtree(tmp, ignore_errors=True)

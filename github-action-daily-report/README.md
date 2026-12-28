@@ -7,6 +7,10 @@ Files:
 - `scripts/build_report.py`: copy to `scripts/build_report.py`. Writes `public/index.html`. Standard library only; uses no Agent Sites key.
 - `tests/test_build_report.py`: offline test against a local stub of the GitHub API.
 
+## Try it by hand
+
+`REPO=owner/name python3 scripts/build_report.py` writes `public/index.html` (a second argument names another output folder). It reads the public GitHub API (`GITHUB_TOKEN` is optional and only raises the rate limit) and refuses to run unless GitHub says the repository is public. Upload the folder with the Action, or with `agent-sites-cli publish public --name my-daily-report`.
+
 ## What the page shows
 
 The repository's open issues (titles, numbers, last update; pull requests are left out) and its latest releases (drafts left out), plus **"Last updated: <date> UTC"** at the top. If the schedule stops, that line goes stale, so a stale page is easy to see. **Use it only on a public repository.** In a private repository the built-in token can read private issues, and their titles would go to the open web. So the script first asks GitHub whether the repository is public and stops, writing nothing, unless the answer is exactly `private: false`; if the check itself fails it stops too. The token is read-only.

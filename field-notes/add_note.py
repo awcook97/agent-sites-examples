@@ -90,6 +90,17 @@ class Local:
     def put(self, path, text, etag): open(os.path.join(self.d, path), "w").write(text)
 
 
+def sync_page(store, site):
+    """Rebuild index.html from the notes.json that is on the site now (it holds every writer's entries). True when the page is current."""
+    for _ in range(10):
+        text, _etag = store.get("notes.json"); n = json.loads(text); n["site"] = site or n.get("site") or "YOUR-SITE"
+        page = render(n); cur, cur_etag = store.get("index.html")
+        if cur == page: return True
+        try: store.put("index.html", page, cur_etag); return True
+        except Conflict: pass
+    return False
+
+
 def main():
     a = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     a.add_argument("--site"); a.add_argument("--local"); a.add_argument("--dry-run", action="store_true")
@@ -141,11 +152,15 @@ def main():
         try:
             _, page_etag = store.get("index.html")
             store.put("notes.json", new_json, etag)
-            store.put("index.html", page, page_etag)
-            print(f"Added {slug}. Permanent link: #{slug}" if entry else "Page text updated."); return
         except Conflict as c:
-            print(f"Someone else changed {c.args[0]}; re-reading (try {attempt + 1}/5).", file=sys.stderr)
-    sys.exit("Gave up after 5 conflicts.")
+            print(f"Someone else changed {c.args[0]}; re-reading (try {attempt + 1}/5).", file=sys.stderr); continue
+        # notes.json is saved: the entry exists from here on, so this run must not report "gave up". Only the page is left.
+        try: store.put("index.html", page, page_etag)
+        except Conflict:
+            if not sync_page(store, n["site"]):
+                sys.exit(f"Saved {slug if entry else 'the page text'} in notes.json, but the page could not be rebuilt: other writers kept changing it. Run the same command again; it rebuilds the page.")
+        print(f"Added {slug}. Permanent link: #{slug}" if entry else "Page text updated."); return
+    sys.exit("Gave up after 5 conflicts. Nothing was written.")
 
 
 if __name__ == "__main__":

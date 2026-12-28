@@ -105,6 +105,16 @@ if (!pageOnly) {
 for (const t of [o.title || "", ...(o.body || []), o.method || "", o["page-title"] || "", o["page-description"] || "", ...(o["page-method"] || [])]) {
   if (FIREWALL.test(t)) die("The hosting firewall refuses text with a dollar sign, brace, env and colon in a row. Reword it (for example write the variable name only).");
 }
+// Rebuild index.html from the notes.json that is on the site now (it holds every writer's entries). True when the page is current.
+async function syncPage(store, site) {
+  for (let k = 0; k < 10; k++) {
+    const [text] = await store.get("notes.json"); const n = JSON.parse(text); n.site = site || n.site || "YOUR-SITE";
+    const page = render(n); const [cur, curEtag] = await store.get("index.html");
+    if (cur === page) return true;
+    try { await store.put("index.html", page, curEtag); return true; } catch (e) { if (!(e instanceof Conflict)) throw e; }
+  }
+  return false;
+}
 const store = o.local ? new Local(o.local) : new Store(o.site, key);
 for (let attempt = 0; attempt < 5; attempt++) {
   const [text, etag] = await store.get("notes.json");
@@ -132,15 +142,21 @@ for (let attempt = 0; attempt < 5; attempt++) {
   const page = render(n);
   if (o["dry-run"]) { console.log(page); process.exit(0); }
   if (page.includes("Replace this") || page.includes("YOUR-SITE")) console.error("Warning: the page still has template placeholder text. Set it with --page-title, --page-description and --page-method.");
+  let pageEtag;
   try {
-    const [, pageEtag] = await store.get("index.html");
+    [, pageEtag] = await store.get("index.html");
     await store.put("notes.json", newJson, etag);
-    await store.put("index.html", page, pageEtag);
-    console.log(entry ? `Added ${slug}. Permanent link: #${slug}` : "Page text updated.");
-    process.exit(0);
   } catch (e) {
     if (!(e instanceof Conflict)) throw e;
     console.error(`Someone else changed ${e.message}; re-reading (try ${attempt + 1}/5).`);
+    continue;
   }
+  // notes.json is saved: the entry exists from here on, so this run must not report "gave up". Only the page is left.
+  try { await store.put("index.html", page, pageEtag); } catch (e) {
+    if (!(e instanceof Conflict)) throw e;
+    if (!(await syncPage(store, n.site))) { console.error(`Saved ${entry ? slug : "the page text"} in notes.json, but the page could not be rebuilt: other writers kept changing it. Run the same command again; it rebuilds the page.`); process.exit(2); }
+  }
+  console.log(entry ? `Added ${slug}. Permanent link: #${slug}` : "Page text updated.");
+  process.exit(0);
 }
-die("Gave up after 5 conflicts.");
+die("Gave up after 5 conflicts. Nothing was written.");
