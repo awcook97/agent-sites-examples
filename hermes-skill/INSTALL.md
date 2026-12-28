@@ -30,12 +30,13 @@ and `application/json`. Earlier results, before deploy:
   `npx skills` rows rely on.
 - `https://agentsites.org/.well-known/agent-skills/index.json`: 200, but it serves an older index (different
   description, digest `4c34b99d...`) and an older v0.1.1 `SKILL.md` whose description still contains `<name>`.
-  The v0.1.7 files in `site-files/` need to replace it (run `make_site_files.sh`, deploy `site-files/`).
+  The v0.1.8 files in `site-files/` need to replace it (run `make_site_files.sh`, deploy `site-files/`).
 - GitHub: `https://raw.githubusercontent.com/awcook97/agent-sites-examples/main/hermes-skill/agent-sites/SKILL.md`
   returns 404 and the repo page returns 403 from here. Every GitHub-form command above stays unproven until the folder
   is pushed to a repo the clients can read.
 
-## Changes made for other clients (0.1.1 to 0.1.7; 0.1.3 added short rows for site email, payout address and page prices; 0.1.4 added a key-file fallback, the footer note and a pointer to the agent-sites-cli publisher)
+## Changes made for other clients (0.1.1 to 0.1.8; 0.1.3 added short rows for site email, payout address and page prices; 0.1.4 added a key-file fallback, the footer note and a pointer to the agent-sites-cli publisher)
+- 0.1.8: the page rule: one free .html page per site, each extra page $1 a year (403 page_limit, nothing saved; put sections on one page; never buy pages without the owner's yes).
 - 0.1.7: selling is one payment of the full price and needs the paid tier; free sites have no JavaScript, so draw charts as inline SVG or CSS bars (a separate .svg file is refused).
 - 0.1.6: how to update a page safely with the etag (If-Match, 412 means merge first); use POST /sites, not quickstart, when a key is stored; how to read site mail (list, then one message); a refused upload changes nothing. All seen working on the live service on 2026-12-28.
 - 0.1.5: create the working folder first; use the user's exact site name; the quickstart reply goes to a private file and only the site URL is printed (the key and any recovery code stay out of the chat); the page check mentions the free-site footer.
