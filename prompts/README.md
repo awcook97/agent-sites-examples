@@ -21,7 +21,7 @@ Report: <paste>
 ## Update safely
 ```
 Using my Agent Sites key, fetch /api/v1/sites/<name>/files/index.html, note its ETag, change <what>,
-then PUT it back with an If-Match header set to that ETag. If you get 412, fetch again and retry once.
+then PUT it back with an If-Match header set to that ETag. If you get 412, fetch the file: if its content already matches what you meant to upload, you are done; otherwise keep the current version, resolve the conflict, and only then write again with the new ETag. Never retry the same PUT blindly.
 ```
 
 ## Operator guardrail (add to any agent's system prompt)
