@@ -20,6 +20,12 @@ for p in root.rglob("SKILL.md"):
 for p in root.rglob("*"):
     if p.is_file() and ".git" not in p.parts and "node_modules" not in p.parts and p.suffix in {".py", ".mjs", ".md", ".json", ".yml", ".sh", ".txt"}:
         if re.search(r"\bas_[0-9a-f]{40,}\b|\bsk-[A-Za-z0-9]{20,}", p.read_text(errors="ignore")): bad.append(f"possible key in {p}")
+# internal notes must not ship: draft/internal file names and internal-note wording (personal names and emails are checked separately, outside this repo)
+for p in root.rglob("*"):
+    if not p.is_file() or ".git" in p.parts or "node_modules" in p.parts or p == pathlib.Path(__file__).resolve(): continue
+    if re.search(r"(INTERNAL|DRAFT|\.draft\.)", p.name): bad.append(f"internal/draft file name {p}")
+    if p.suffix in {".py", ".mjs", ".md", ".json", ".yml", ".sh", ".txt"}:
+        if re.search(r"\bnot run\)|internal note|do not publish from any other", p.read_text(errors="ignore"), re.I): bad.append(f"internal-note wording in {p}")
 import hashlib
 src = root / "hermes-skill/agent-sites/SKILL.md"
 if src.exists():

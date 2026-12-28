@@ -25,6 +25,8 @@ jobs:
         run: python3 tests/test_python_client.py
       - name: JavaScript client against a local stub server
         run: node --test tests/client.test.mjs
+      - name: Daily-report page builder against a stub GitHub API
+        run: python3 github-action-daily-report/tests/test_build_report.py
       - name: Node syntax check of every .mjs file
         run: |
           find . -name '*.mjs' -not -path './node_modules/*' -not -path '*/node_modules/*' -print0 | xargs -0 -n1 node --check
