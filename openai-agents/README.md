@@ -26,9 +26,7 @@ python example.py mcp
 
 ## Tested versions
 
-Python 3.13, `openai-agents==0.30.0`, `mcp==1.30.0`. `mcp` is pinned below 2.x on purpose: with mcp 2.4.1
-(pulled in by default) `list_tools` against the live server failed with a pydantic validation error
-(`cacheScope` / `ttlMs` missing from ListToolsResult). With 1.30.0 it works.
+Python 3.13, `openai-agents==0.30.0`, `mcp==2.4.1` (latest at the time). `list_tools` against https://agentsites.org/mcp returns 13 tools.
 
 ## What ran live, and what did not
 
