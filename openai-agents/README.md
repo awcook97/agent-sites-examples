@@ -26,16 +26,17 @@ python example.py mcp
 
 ## Tested versions
 
-Python 3.13, `openai-agents==0.30.0`, `mcp==2.4.1` (latest at the time). `list_tools` against https://agentsites.org/mcp returns 13 tools.
+Python 3.13, `openai-agents==0.30.0`, `mcp==2.4.1`.
 
 ## What ran live, and what did not
 
-Ran against the live service:
-- The four function tools, invoked directly: create site, put file, list files, delete site (test site deleted).
-- Connecting `MCPServerStreamableHttp` to `https://agentsites.org/mcp` and `list_tools()`: returned 13 tools
-  (create_account, create_site, list_sites, get_site, put_file, get_file, list_files, delete_file,
-  delete_site, upgrade_requirements, set_listing, search_directory, search_templates).
-- Both `Agent` objects construct.
+Ran the real `Runner.run` loop end to end against the live https://agentsites.org, for both `tools` and `mcp` modes
+(MCP via `MCPServerStreamableHttp` to `https://agentsites.org/mcp`, 27 tools listed at test time). The model was a
+**scripted local stand-in** (`../testing/fake_openai_server.py`, via `OPENAI_BASE_URL`), not a real LLM. It called
+create_site, put_file (index.html), list_files, delete_site in order, then answered. The live API confirmed each site
+was created, uploaded and deleted. This proves the tool wiring and the loop, not model quality.
 
-Not tested: the full LLM loop (`Runner.run` with a model). No OpenAI key was available, so model tool
-selection and end-to-end `python example.py tools|mcp` runs are unverified.
+Note: the SDK defaults to the Responses API; the stand-in speaks Chat Completions, so the test wrapper
+(`../testing/run_openai_agents.py`) calls `set_default_openai_api("chat_completions")`. Against OpenAI itself you do not need that.
+
+Not tested: a real OpenAI model choosing the tools, and the Responses API path. See `../testing/README.md`.

@@ -24,14 +24,14 @@ For another provider, install its `langchain-<provider>` package and change `MOD
 Get an API key with `agent_sites.create_account()` (it cannot be recovered; store it; new accounts are rate-limited per IP).
 
 ## What was verified
-Tested with langchain 1.7.1, langchain-core 1.9.7, langchain-anthropic 1.9.3, Python 3.
+Versions: langchain 1.7.1, langchain-core 1.9.7, langchain-anthropic 1.9.3, langchain-openai 1.8.11 (test only), Python 3.13.
 
-Run live against agentsites.org: each tool called directly with `tool.invoke(...)`
-(create, publish, list, delete, then list again returning 404); the test site was deleted.
+Ran the real `example.py` (`create_agent` loop) end to end against the live https://agentsites.org, twice:
+once with `MODEL=anthropic:...` (`ANTHROPIC_BASE_URL`, `/v1/messages`) and once with `MODEL=openai:...`
+(`OPENAI_BASE_URL`, `/v1/chat/completions`). The model was a **scripted local stand-in**
+(`../testing/fake_openai_server.py`), not a real LLM. It called create_site, publish_page (index.html),
+list_site_files, delete_site in order, then answered. The live API confirmed the site was created, the file
+uploaded and listed, and the site deleted. This proves the tool wiring and the agent loop, not model quality.
 
-Verified without a live model: `example.py` imports and `build_agent()` builds the
-agent graph (with a dummy provider key, no model call made).
-
-**Not tested:** the full LLM loop (a real model deciding to call the tools). No
-model API key was available. The model name default is an example; use any
-tool-calling model.
+**Not tested:** a real model choosing and sequencing the tools, and streaming through LangChain (the
+stand-in supports SSE, but only the non-streaming path was exercised by the framework). See `../testing/README.md`.

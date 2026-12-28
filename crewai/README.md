@@ -18,7 +18,10 @@ python example.py my-site-name
 
 ## Test status
 
-Tested with crewai 1.15.56, Python 3.
-- Ran live against agentsites.org: all four tools (create, publish, list, delete). Test sites were deleted.
-- Verified: `Agent`, `Task` and `Crew` objects construct without error.
-- NOT tested: the full LLM loop (`crew.kickoff()`), because no model API key was available. Treat that part as unverified.
+Versions: crewai 1.15.56, Python 3.13.
+- Ran the real `example.py` (`crew.kickoff()`, native OpenAI provider via `OPENAI_BASE_URL`) end to end against the live
+  https://agentsites.org. The model was a **scripted local stand-in** (`../testing/fake_openai_server.py`), not a real LLM:
+  it called create_site, publish_page, list_site_files in order, then gave a final answer. The live API showed the site
+  and `index.html` existed. This proves the tool wiring and the loop, not model quality.
+- This example's agent has no `delete_site` tool, so the test site was deleted afterwards through the API.
+- NOT tested: a real model, and the `MODEL`/provider combinations other than the OpenAI-compatible path. See `../testing/README.md`.
