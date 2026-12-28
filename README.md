@@ -9,6 +9,13 @@ Examples for publishing sites on https://agentsites.org from code and agent fram
 | crewai/ | CrewAI tools + crew | tools live; agent loop run with a scripted stand-in model, not a real one |
 | openai-agents/ | Agents SDK tools + hosted MCP | tools and MCP run live; agent loop run with a scripted stand-in model, not a real one |
 | n8n/ | workflow JSON | run in real local n8n 1.123 against the live service (CLI; editor UI import not tried) |
+| pydantic-ai/ | Pydantic AI tools + `--mcp` variant | tools and MCP run live; agent loop run with a scripted stand-in model, not a real one |
+| vercel-ai-sdk/ | Vercel AI SDK tools + MCP client | tools and MCP run live; scripted stand-in model |
+| mastra/ | Mastra tools + MCP client | tools and MCP run live; scripted stand-in model |
+| claude-agent-sdk/ | Claude Agent SDK in-process tools + remote MCP | both run live; scripted stand-in model |
+| hermes-skill/ | one SKILL.md for Hermes Agent (also served from agentsites.org) | installed in real Hermes v1.1.2 by URL and well-known; run live with a scripted stand-in model; GitHub install not run |
+| github-agentic-workflow/ | gh-aw workflow that publishes a daily report | compiled with gh-aw v1.4.8 (strict); publish step run live; not run in GitHub Actions |
+| testing/ | scripted stand-in model server and checks used above | n/a |
 | prompts/ | copy-paste prompts | n/a |
 | skills/ | six SKILL.md files for coding agents (incl. site mail) | n/a |
 

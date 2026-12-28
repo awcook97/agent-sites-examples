@@ -4,7 +4,7 @@
 `/v1/chat/completions` and Anthropic `/v1/messages` (JSON and SSE). On each request it counts the tool results
 already in the messages and returns the next tool call: create_site, put_file/publish_page (index.html),
 list_files/list_site_files, delete_site (steps whose tool is not offered are skipped), then a final text message.
-The site name is the first `ex-loop-...` or `ex-cas-...` token in the user message.
+The site name is the first `ex-loop-...`, `ex-cas-...`, `ex-her-...` (Hermes) or `zz-test-...` token in the user message.
 
 ```
 python fake_openai_server.py 8765 &

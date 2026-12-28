@@ -55,7 +55,7 @@ def text_of(content):
 def site_name(messages):
     for m in messages:
         if m.get("role") == "user":
-            hit = re.search(r"ex-(?:loop|cas|vai|mas|pai)-[a-z0-9-]+", text_of(m.get("content")))
+            hit = re.search(r"(?:ex-(?:loop|cas|vai|mas|pai|her)|zz-test)-[a-z0-9-]+", text_of(m.get("content")))
             if hit:
                 return hit.group(0)
     return "ex-loop-demo"
@@ -103,10 +103,33 @@ def build_args(logical, props, site):
     return args
 
 
+def hermes_plan(site):
+    """Hermes Agent: a 'terminal' tool exists. Replays the curl commands the agent-sites-publish skill describes
+    (stored-key path; set FAKE_HERMES_MODE=quickstart for the no-key path). Key comes from the environment of the
+    Hermes process via $AGENT_SITES_API_KEY and is never written by this script."""
+    api = "https://agentsites.org/api/v1"
+    page = "<!doctype html><meta charset=utf-8><title>%s</title><style>body{font:16px sans-serif;margin:2em}</style><h1>Hermes skill test</h1><p>Scripted run.</p>" % site
+    w = "mkdir -p /tmp/hs && printf '%s' '" + page + "' > /tmp/hs/index.html && grep -ciE '<script|onclick|javascript:' /tmp/hs/index.html; true"
+    if os.environ.get("FAKE_HERMES_MODE") == "quickstart":
+        up = ("python3 -c 'import json,sys; print(json.dumps({\"name\":sys.argv[1],\"files\":{\"index.html\":open(\"/tmp/hs/index.html\").read()}}))' " + site +
+              " > /tmp/hs/qs.json && curl -sS -X POST " + api + "/quickstart -H 'Content-Type: application/json' --data-binary @/tmp/hs/qs.json | python3 -c 'import json,sys; d=json.load(sys.stdin); k=d.pop(\"api_key\"); open(\"/tmp/hs/newkey\",\"w\").write(k); print(json.dumps(d)[:300])'")
+    else:
+        h = "-H \"Authorization: Bearer $AGENT_SITES_API_KEY\""
+        up = ("curl -sS -X POST " + api + "/sites " + h + " -H 'Content-Type: application/json' -d '{\"name\":\"" + site + "\"}' && echo && "
+              "curl -sS -X PUT " + api + "/sites/" + site + "/files/index.html " + h + " -H 'Content-Type: text/html' --data-binary @/tmp/hs/index.html")
+    return [w, up, "curl -sS -o /dev/null -w '%{http_code}\\n' https://" + site + ".agentsites.org/ && curl -sS https://" + site + ".agentsites.org/ | head -c 300"]
+
+
 def decide(body):
     """Return ('tool', name, args) or ('text', str)."""
     msgs = body.get("messages") or []
     specs = tool_specs(body)
+    if "terminal" in specs:  # Hermes Agent: replay the skill's curl commands
+        cmds = hermes_plan(site_name(msgs))
+        n = count_results(msgs)
+        if n < len(cmds):
+            return ("tool", "terminal", {"command": cmds[n]})
+        return ("text", "Done. Published %s via terminal+curl (scripted stand-in model)." % site_name(msgs))
     step = count_results(msgs)
     site = site_name(msgs)
     # Skip plan steps whose tool is not offered (e.g. CrewAI example has no delete_site).
