@@ -26,4 +26,8 @@ if src.exists():
     h = hashlib.sha256(src.read_bytes()).hexdigest()
     for c in [root / "hermes-skill/site-files/SKILL.md", *root.glob("hermes-skill/site-files/.well-known/*/agent-sites/SKILL.md")]:
         if hashlib.sha256(c.read_bytes()).hexdigest() != h: bad.append(f"skill copy differs from source: {c}")
+for name, src in (("agent_sites.py", root / "python/agent_sites.py"), ("agentSites.mjs", root / "javascript/agentSites.mjs")):
+    for c in root.rglob(name):
+        if ".git" in c.parts or "node_modules" in c.parts or c == src: continue
+        if c.read_bytes() != src.read_bytes(): bad.append(f"client copy differs from {src.relative_to(root)}: {c}")
 print("\n".join(bad) or "ok"); sys.exit(1 if bad else 0)

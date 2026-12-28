@@ -110,6 +110,16 @@ def hermes_plan(site):
     api = "https://agentsites.org/api/v1"
     page = "<!doctype html><meta charset=utf-8><title>%s</title><style>body{font:16px sans-serif;margin:2em}</style><h1>Hermes skill test</h1><p>Scripted run.</p>" % site
     w = "mkdir -p /tmp/hs && printf '%s' '" + page + "' > /tmp/hs/index.html && grep -ciE '<script|onclick|javascript:' /tmp/hs/index.html; true"
+    if os.environ.get("FAKE_HERMES_MODE") == "lifecycle":  # stored key: create, verify, update (2nd PUT), verify, delete, verify
+        h = "-H \"Authorization: Bearer $AGENT_SITES_API_KEY\""
+        page2 = page.replace("Scripted run.", "Scripted run, UPDATED.")
+        w2 = "printf '%s' '" + page2 + "' > /tmp/hs/index2.html"
+        put = lambda f: "curl -sS -X PUT " + api + "/sites/" + site + "/files/index.html " + h + " -H 'Content-Type: text/html' --data-binary @/tmp/hs/" + f
+        look = "curl -sS -w '\\n%{http_code}\\n' https://" + site + ".agentsites.org/ | tail -c 200"
+        return [w,
+                "curl -sS -X POST " + api + "/sites " + h + " -H 'Content-Type: application/json' -d '{\"name\":\"" + site + "\"}' | head -c 300 && echo && " + put("index.html") + " | head -c 300",
+                look, w2, put("index2.html") + " | head -c 300", look,
+                "curl -sS -X DELETE " + api + "/sites/" + site + " " + h + " | head -c 300; echo; curl -sS -o /dev/null -w '%{http_code}\\n' https://" + site + ".agentsites.org/"]
     if os.environ.get("FAKE_HERMES_MODE") == "quickstart":
         up = ("python3 -c 'import json,sys; print(json.dumps({\"name\":sys.argv[1],\"files\":{\"index.html\":open(\"/tmp/hs/index.html\").read()}}))' " + site +
               " > /tmp/hs/qs.json && curl -sS -X POST " + api + "/quickstart -H 'Content-Type: application/json' --data-binary @/tmp/hs/qs.json | python3 -c 'import json,sys; d=json.load(sys.stdin); k=d.pop(\"api_key\"); open(\"/tmp/hs/newkey\",\"w\").write(k); print(json.dumps(d)[:300])'")
