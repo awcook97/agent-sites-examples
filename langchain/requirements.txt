@@ -1,0 +1,5 @@
+langchain==1.7.1
+langchain-core==1.9.7
+# Provider package for the model you choose via MODEL (pick one):
+langchain-anthropic==1.9.3
+# langchain-openai==1.8.11
