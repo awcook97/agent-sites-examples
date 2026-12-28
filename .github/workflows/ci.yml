@@ -1,0 +1,30 @@
+name: ci
+on:
+  push:
+    branches: [main]
+  pull_request:
+permissions:
+  contents: read
+jobs:
+  offline-checks:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4.3.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5.6.0
+        with:
+          python-version: "3.12"
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: "22"
+      - name: Syntax, JSON, skill frontmatter and key-leak checks
+        run: python3 tests/check_repo.py
+      - name: Python client against a local stub server
+        run: python3 tests/test_python_client.py
+      - name: JavaScript client against a local stub server
+        run: node --test tests/client.test.mjs
+      - name: Node syntax check of every .mjs file
+        run: |
+          find . -name '*.mjs' -not -path './node_modules/*' -not -path '*/node_modules/*' -print0 | xargs -0 -n1 node --check
