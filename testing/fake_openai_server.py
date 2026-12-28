@@ -14,7 +14,7 @@ works with `publish_page` / `list_site_files` (LangChain, CrewAI), `put_file` /
 Arguments are filled from each tool's JSON schema property names.
 
 Usage: python fake_openai_server.py PORT
-Site name: first `ex-loop-...` token found in the user message, else ex-loop-demo.
+Site name: first `ex-loop-...` (or `ex-vai-...`, `ex-mas-...`, `ex-pai-...`) token found in the user message, else ex-loop-demo.
 Every request is appended to the file in $FAKE_LOG if set (no auth headers logged).
 """
 import json
@@ -55,7 +55,7 @@ def text_of(content):
 def site_name(messages):
     for m in messages:
         if m.get("role") == "user":
-            hit = re.search(r"ex-loop-[a-z0-9-]+", text_of(m.get("content")))
+            hit = re.search(r"ex-(?:loop|cas|vai|mas|pai)-[a-z0-9-]+", text_of(m.get("content")))
             if hit:
                 return hit.group(0)
     return "ex-loop-demo"
@@ -114,7 +114,7 @@ def decide(body):
     if step < len(avail):
         logical, name = avail[step]
         return ("tool", name, build_args(logical, specs[name], site))
-    return ("text", "Done. Scripted run finished for %s (create, upload index.html, list%s). (scripted stand-in model)" % (site, ", delete" if "delete_site" in specs else ""))
+    return ("text", "Done. Scripted run finished for %s (create, upload index.html, list%s). (scripted stand-in model)" % (site, ", delete" if any(n.endswith("delete_site") for n in specs) else ""))
 
 
 def sse(handler, events):
