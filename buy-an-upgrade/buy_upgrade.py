@@ -29,6 +29,11 @@ ROUTES = {"javascript": "upgrade", "forms": "forms", "data": "buy/data", "privat
 RENEW_DAYS = 30
 
 
+def refusal_hint(j):
+    """A 402 payment_invalid / resource_is_another_item reply means the signed payment names a different address than the one it was sent to: nothing was charged. Returns an explanation, or "" for any other reply."""
+    if not isinstance(j, dict) or j.get("error") != "payment_invalid" or j.get("reason") != "resource_is_another_item": return ""
+    return f"the service refused the payment BEFORE settling it, so nothing was charged: the signed payment names {_CTL.sub('', str(j.get('payment_names', '?')))[:200]} but it was sent to {_CTL.sub('', str(j.get('sent_to', '?')))[:200]}. Request the address you really want to buy, read its 402, and sign that one."
+
 def die(msg, code=1): print("buy_upgrade: " + msg, file=sys.stderr); sys.exit(code)
 
 def new_idem_key():
@@ -223,6 +228,7 @@ def pay(s, o, t):
         if r.status_code == 403 and j.get("error") == "page_limit": page_limit(j, "buying")
         try: os.remove(receipt_path(o))
         except OSError: pass
+        if refusal_hint(j): die(f"not delivered (HTTP {r.status_code}): {refusal_hint(j)}")
         die(f"not delivered: HTTP {r.status_code} {str(j.get('error') or r.text[:200])}. Check your wallet before trying again.")
     tx = ""
     try: tx = json.loads(base64.b64decode(r.headers.get("PAYMENT-RESPONSE", "")) or b"{}").get("transaction", "")

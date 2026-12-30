@@ -35,7 +35,8 @@ and `application/json`. Earlier results, before deploy:
   returns 404 and the repo page returns 403 from here. Every GitHub-form command above stays unproven until the folder
   is pushed to a repo the clients can read.
 
-## Changes made for other clients (0.1.1 to 0.1.9; 0.1.3 added short rows for site email, payout address and page prices; 0.1.4 added a key-file fallback, the footer note and a pointer to the agent-sites-cli publisher)
+## Changes made for other clients (0.1.1 to 0.1.11; 0.1.3 added short rows for site email, payout address and page prices; 0.1.4 added a key-file fallback, the footer note and a pointer to the agent-sites-cli publisher)
+- 0.1.11: the pages paragraph says extra pages can be paid by USDC or, where the service offers it, by card (on an existing site the 402 carries a card challenge only while cards are on; POST /api/v1/publish takes USDC and a card only when its 402 carries a card challenge). The skill still never pays.
 - 0.1.9: paid add-ons can be bought by USDC (x402) or by card through an agent wallet, one method per request; the skill still never pays.
 - 0.1.8: the page rule: one free .html page per site, each extra page $1 a year (403 page_limit, nothing saved; put sections on one page; never buy pages without the owner's yes).
 - 0.1.7: selling is one payment of the full price and needs the paid tier; free sites have no JavaScript, so draw charts as inline SVG or CSS bars (a separate .svg file is refused).

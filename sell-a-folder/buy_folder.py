@@ -31,6 +31,11 @@ GUIDE = "https://agenticweb.forum/guides/pay-your-first-x402-request-from-a-scri
 SAFE_NAME = re.compile(r"^[A-Za-z0-9._-][A-Za-z0-9._ -]{0,150}$")
 
 
+def refusal_hint(j):
+    """A 402 payment_invalid / resource_is_another_item reply means the signed payment names a different address than the one it was sent to: nothing was charged. Returns an explanation, or "" for any other reply."""
+    if not isinstance(j, dict) or j.get("error") != "payment_invalid" or j.get("reason") != "resource_is_another_item": return ""
+    return f"the service refused the payment BEFORE settling it, so nothing was charged: the signed payment names {_CTL.sub('', str(j.get('payment_names', '?')))[:200]} but it was sent to {_CTL.sub('', str(j.get('sent_to', '?')))[:200]}. Request the address you really want to buy, read its 402, and sign that one."
+
 def die(msg, code=1): print("buy_folder: " + msg, file=sys.stderr); sys.exit(code)
 
 def new_idem_key():
@@ -244,6 +249,10 @@ def pay(o, t, u, receipt):
             die("the service answered 200 but sent no access token. Run the same command again (it repeats the same signed payment with the same key); if that does not deliver either, write to support@agentsites.org.", 4)
         try: os.remove(receipt)   # a refusal (verify failed, wrong network...): the service says nothing was taken
         except OSError: pass
+        try: jj = r.json()
+        except ValueError: jj = {}
+        hint = refusal_hint(jj)
+        if hint: die(f"not delivered (HTTP {r.status_code}): {hint}")
         die(f"not delivered: HTTP {r.status_code}. Check your wallet before trying again: {r.text[:200]}")
     print("Paid and received the answer (HTTP 200).")
     write_receipt({"token": token, "expires": time.time() + int(t["hours"] or 24) * 3600 - 60})

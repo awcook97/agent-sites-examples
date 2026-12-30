@@ -26,6 +26,11 @@ const USDC = { "eip155:8453": "0x833589fcd6edb6e08f4c7c32d4f71b54bda02913", "eip
 const RPC = { "eip155:8453": "https://mainnet.base.org", "eip155:84532": "https://sepolia.base.org" };
 const ROUTES = { javascript: "upgrade", forms: "forms", data: "buy/data", private: "buy/private", analytics: "buy/analytics", pro: "buy/pro", pages: "buy/pages" };
 const RENEW_DAYS = 30;
+function refusalHint(j) {
+  if (!j || j.error !== "payment_invalid" || j.reason !== "resource_is_another_item") return "";
+  const c = (x) => String(x ?? "?").replace(/[\u0000-\u0008\u000b-\u001f\u007f-\u009f\u202a-\u202e\u2066-\u2069]/g, "").slice(0, 200);
+  return `the service refused the payment BEFORE settling it, so nothing was charged: the signed payment names ${c(j.payment_names)} but it was sent to ${c(j.sent_to)}. Request the address you really want to buy, read its 402, and sign that one.`;
+}
 const die = (msg, code = 1) => { console.error("buy_upgrade: " + msg); process.exit(code); };
 
 // The Idempotency-Key for ONE payment: 32 random bytes from the operating system's secure generator, as 43 URL-safe characters (the service accepts 32 to 128 of A-Za-z0-9_-).
@@ -196,6 +201,7 @@ async function pay(s, o, t) {
   if (r.status !== 200) {
     const j = jb(body); if (r.status === 403 && j.error === "page_limit") pageLimit(j, "buying");
     try { fs.unlinkSync(receiptPath(o)); } catch {}
+    if (refusalHint(j)) die(`not delivered (HTTP ${r.status}): ${refusalHint(j)}`);
     die(`not delivered: HTTP ${r.status} ${String(j.error || body.toString().slice(0, 200))}. Check your wallet before trying again.`);
   }
   let tx = ""; try { tx = JSON.parse(Buffer.from(r.headers.get("PAYMENT-RESPONSE") || "", "base64").toString() || "{}").transaction || ""; } catch {}

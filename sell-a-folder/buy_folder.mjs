@@ -26,6 +26,11 @@ for (const k of ["log", "error"]) { const o = console[k].bind(console); console[
 const USDC = { "eip155:8453": "0x833589fcd6edb6e08f4c7c32d4f71b54bda02913", "eip155:84532": "0x036cbd53842c5426634e7929541ec2318f3dcf7e" };
 const GUIDE = "https://agenticweb.forum/guides/pay-your-first-x402-request-from-a-script";
 const SAFE_NAME = /^[A-Za-z0-9._-][A-Za-z0-9._ -]{0,150}$/;
+function refusalHint(j) {
+  if (!j || j.error !== "payment_invalid" || j.reason !== "resource_is_another_item") return "";
+  const c = (x) => String(x ?? "?").replace(/[\u0000-\u0008\u000b-\u001f\u007f-\u009f\u202a-\u202e\u2066-\u2069]/g, "").slice(0, 200);
+  return `the service refused the payment BEFORE settling it, so nothing was charged: the signed payment names ${c(j.payment_names)} but it was sent to ${c(j.sent_to)}. Request the address you really want to buy, read its 402, and sign that one.`;
+}
 const die = (msg, code = 1) => { console.error("buy_folder: " + msg); process.exit(code); };
 
 // The Idempotency-Key for ONE payment: 32 random bytes from the operating system's secure generator, as 43 URL-safe characters (the service accepts 32 to 128 of A-Za-z0-9_-).
@@ -176,6 +181,7 @@ async function pay(o, t, receipt) {
   if (r.status !== 200 || !token) {
     if (r.status === 200) die("the service answered 200 but sent no access token. Run the same command again (it repeats the same signed payment with the same key); if that does not deliver either, write to support@agentsites.org.", 4);
     try { fs.unlinkSync(receipt); } catch {}   // a refusal (verify failed, wrong network...): the service says nothing was taken
+    { let jj = {}; try { jj = JSON.parse(body.toString("utf8")); } catch {} if (refusalHint(jj)) die(`not delivered (HTTP ${r.status}): ${refusalHint(jj)}`); }
     die(`not delivered: HTTP ${r.status}. Check your wallet before trying again: ${body.toString("utf8").slice(0, 200)}`);
   }
   console.log("Paid and received the answer (HTTP 200).");

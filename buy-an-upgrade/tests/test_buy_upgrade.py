@@ -74,6 +74,13 @@ class T2(unittest.TestCase):
     def test_js_twin_uses_secure_random(self):
         src = open(os.path.join(HERE, "..", "buy_upgrade.mjs")).read()
         self.assertIn('crypto.randomBytes(32).toString("base64url")', src); self.assertIn("newIdemKey()", src); self.assertNotIn("Math.random", src)
+    def test_refusal_hint_explains_resource_is_another_item(self):
+        import importlib.util
+        d = os.path.join(HERE, ".."); spec = importlib.util.spec_from_file_location("buy_upgrade", os.path.join(d, "buy_upgrade.py")); m = importlib.util.module_from_spec(spec); spec.loader.exec_module(m)
+        h = m.refusal_hint({"error": "payment_invalid", "reason": "resource_is_another_item", "payment_names": "https://a.agentsites.org/x/\x1b[31m", "sent_to": "https://b.agentsites.org/y/"})
+        self.assertIn("nothing was charged", h); self.assertIn("https://a.agentsites.org/x/", h); self.assertIn("https://b.agentsites.org/y/", h); self.assertNotIn("\x1b", h)
+        self.assertEqual(m.refusal_hint({"error": "payment_invalid", "reason": "amount"}), ""); self.assertEqual(m.refusal_hint("x"), "")
+        self.assertIn("refusalHint", open(os.path.join(d, "buy_upgrade.mjs")).read())
 
 
 if __name__ == "__main__": unittest.main()
