@@ -33,6 +33,10 @@ jobs:
         run: python3 -I -m unittest discover -s sell-a-folder/tests
       - name: Read-the-402 example against a stub server (never pays)
         run: python3 -I -m unittest discover -s read-the-402/tests
+      - name: Sales export and receipt check against a stub server
+        run: python3 -I -m unittest discover -s sales-export/tests
+      - name: Form webhook receiver against local requests
+        run: python3 -I -m unittest discover -s form-webhook-receiver/tests
       - name: Buy-an-upgrade script against a stub server (never pays)
         run: python3 -I -m unittest discover -s buy-an-upgrade/tests
       - name: Same simulated failures against the Python and JavaScript clients
