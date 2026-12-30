@@ -107,7 +107,7 @@ function ownerText(o, t, until) {
   if (t.ownerText) return String(t.ownerText).slice(0, 2000);
   const yrs = o.addon !== "pages" && o.years > 1 ? ` for ${o.years} year(s)` : "";
   return `Site ${o.site} wants to buy: ${t.what}${yrs}.\n  Cost: $${fmt(t.price)} USDC, ONE payment, from your wallet to ${t.payTo} on ${t.network}.\n` +
-    `  ${until && until > now() ? "Active now until " + when(until) + "; this adds to it." : "Not active now."}\n  No refunds; payments cannot be reversed. Nothing is paid unless you answer with an explicit yes that names the amount.`;
+    `  ${until && until > now() ? "Active now until " + when(until) + "; this adds to it." : "Not active now."}\n  Payments are final, except one for something you paid for and did not get (write to support@agentsites.org with the transaction id); payments cannot be reversed by the service. Nothing is paid unless you answer with an explicit yes that names the amount.`;
 }
 
 const receiptPath = (o) => path.join(o.out, `.upgrade-${o.site}-${o.addon}.json`);

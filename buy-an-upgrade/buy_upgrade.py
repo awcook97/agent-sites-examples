@@ -123,7 +123,7 @@ def owner_text(o, t, until):
     if t["owner_text"]: return str(t["owner_text"])[:2000]
     yrs = f" for {o.years} year(s)" if o.addon != "pages" and o.years and o.years > 1 else ""
     s = (f"Site {o.site} wants to buy: {t['what']}{yrs}.\n  Cost: ${fmt(t['price'])} USDC, ONE payment, from your wallet to {t['pay_to']} on {t['network']}.\n"
-         f"  {'Active now until ' + when(until) + '; this adds to it.' if until and until > time.time() else 'Not active now.'}\n  No refunds; payments cannot be reversed. Nothing is paid unless you answer with an explicit yes that names the amount.")
+         f"  {'Active now until ' + when(until) + '; this adds to it.' if until and until > time.time() else 'Not active now.'}\n  Payments are final, except one for something you paid for and did not get (write to support@agentsites.org with the transaction id); payments cannot be reversed by the service. Nothing is paid unless you answer with an explicit yes that names the amount.")
     return s
 
 
