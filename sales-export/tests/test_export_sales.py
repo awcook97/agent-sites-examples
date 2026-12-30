@@ -65,6 +65,10 @@ class T(unittest.TestCase):
         open(os.path.join(p, ".receipt-x.json"), "w").write("{}")   # a hidden file of the buy script is not part of the sale
         rc, t = run("check", "--csv", out, "--sale", "5", "--folder", p); self.assertEqual(rc, 0, t)
         open(os.path.join(p, "c.txt"), "wb").write(b"extra"); rc, t = run("check", "--csv", out, "--sale", "5", "--folder", p); self.assertEqual(rc, 1)
+    def test_file_check_of_a_folder_sale_says_so(self):
+        _, _, out = self.export(); f = os.path.join(self.d, "one.txt"); open(f, "wb").write(A)
+        rc, t = run("check", "--csv", out, "--sale", "5", "--file", f); self.assertEqual(rc, 2, t); self.assertIn("folder sale", t); self.assertIn("--folder", t); self.assertIn("--prefix", t); self.assertNotIn("DIFFERENT", t)
+        rc, t = run("check", "--sha", H(A), "--file", f, "--prefix", "/pack/"); self.assertEqual(rc, 2); self.assertIn("folder sale", t)
     def test_not_recorded_cannot_be_checked(self):
         _, _, out = self.export(); f = os.path.join(self.d, "o"); open(f, "wb").write(b"x"); rc, t = run("check", "--csv", out, "--sale", "3", "--file", f); self.assertEqual(rc, 4); self.assertIn("Nothing to check", t)
     def test_buyer_checks_with_the_header_value(self):

@@ -102,7 +102,7 @@ def folder_hash(root, prefix):
 
 
 def cmd_check(a):
-    want, path = a.sha, a.prefix
+    want, path = a.sha, a.prefix or ""
     if a.csv:
         if a.sale is None: print("--csv needs --sale NUMBER."); return 2
         try: rows = list(csv.DictReader(open(a.csv, newline="", encoding="utf-8")))
@@ -113,6 +113,8 @@ def cmd_check(a):
     if not want or want == "not recorded": print("This sale has no recorded SHA-256 (made before receipts, or the content could not be read). Nothing to check."); return 4
     if not re.fullmatch(r"[0-9a-f]{64}", want): print("That is not a SHA-256 in lower-case hex."); return 2
     if bool(a.file) == bool(a.folder): print("Give exactly one of --file or --folder."); return 2
+    if a.file and path.endswith("/"):
+        print(f"This sale's path {clean(path)} ends in '/': it was a folder sale, so a single file can never match its hash. Use --folder DIR --prefix {clean(path)} instead."); return 2
     if a.file:
         if not os.path.isfile(a.file): print("Not a file: " + clean(a.file)); return 2
         got, what = sha_file(a.file), "file"
