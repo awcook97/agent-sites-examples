@@ -16,7 +16,7 @@ The owner's yes is passed with --yes-usd AMOUNT, and AMOUNT must equal the price
 Exit codes: 0 done (or nothing due); 1 error, nothing paid unless it says so; 2 terms refused or the approved amount differs (nothing paid); 3 paid but some files not uploaded;
 4 stopped: the payment's fate is unknown or the service refused extra pages (read the message; this script never signs a second payment without proof); 10 the OWNER must decide (terms shown).
 """
-import argparse, base64, json, os, re, secrets, sys, time, urllib.error, urllib.parse, urllib.request
+import argparse, base64, hashlib, json, os, re, secrets, sys, time, urllib.error, urllib.parse, urllib.request
 
 # Text from the service (terms, owner text, error messages) is printed to a terminal: drop control characters (ESC sequences, bells, carriage returns, bidi overrides) so it cannot rewrite the screen.
 _CTL = re.compile("[\x00-\x08\x0b-\x1f\x7f-\x9f\u202a-\u202e\u2066-\u2069]")
@@ -25,7 +25,8 @@ def print(*a, **k): _print(*[_CTL.sub("", x) if isinstance(x, str) else x for x 
 
 USDC = {"eip155:8453": "0x833589fcd6edb6e08f4c7c32d4f71b54bda02913", "eip155:84532": "0x036cbd53842c5426634e7929541ec2318f3dcf7e"}
 RPC = {"eip155:8453": "https://mainnet.base.org", "eip155:84532": "https://sepolia.base.org"}
-ROUTES = {"javascript": "upgrade", "forms": "forms", "data": "buy/data", "private": "buy/private", "analytics": "buy/analytics", "pro": "buy/pro", "pages": "buy/pages"}
+ROUTES = {"javascript": "upgrade", "forms": "forms", "data": "buy/data", "private": "buy/private", "analytics": "buy/analytics", "pro": "buy/pro", "pages": "buy/pages", "history": "buy/history"}
+NOEND = ("pages", "history")   # add-ons with no end date: one payment, nothing to renew, no end date to check
 RENEW_DAYS = 30
 
 
@@ -79,9 +80,9 @@ class Site:
         self.auth = {"Authorization": "Bearer " + self.key}
         self.route = f"{self.base}/api/v1/sites/{self.name}/{ROUTES[o.addon]}"
         q = []
-        if o.addon != "pages" and o.years and o.years > 1: q.append(f"years={o.years}")
+        if o.addon not in NOEND and o.years and o.years > 1: q.append(f"years={o.years}")
         self.url = self.route + ("?" + "&".join(q) if q else "")
-        self.body = {"pages": o.pages, "years": o.years or 1} if o.addon == "pages" else None
+        self.body = {"pages": o.pages, "years": o.years or 1} if o.addon == "pages" else {"path": o.path} if o.addon == "history" else None
 
     def terms_402(self, headers=None):
         st, hdr, b = http("POST", self.url, {**self.auth, **(headers or {})}, self.body)
@@ -89,7 +90,7 @@ class Site:
 
     def active_until(self):
         """The service's own end date for this add-on (None if it has no such answer)."""
-        if self.o.addon == "pages": return None
+        if self.o.addon in NOEND: return None
         st, _, b = http("GET", f"{self.base}/api/v1/sites/{self.name}/buy-requirements?addon={self.o.addon}&years=1", self.auth)
         return parse_ts(jbody(b).get("active_until")) if st == 200 else None
 
@@ -99,9 +100,11 @@ def read_terms(s, network):
     try: st, _, b = s.terms_402()
     except OSError as e: die(f"could not reach the service: {e}")
     j = jbody(b)
+    if st in (400, 404) and s.o.addon == "history": die(f"HTTP {st}: {j.get('error') or 'refused'} {str(j.get('message') or '')[:300]}. The file must exist on the site first; nothing was paid.", 2)
     if st == 404: die(f"HTTP 404: {j.get('error') or 'no such site or add-on'}. Check the site name and that the api key is the site owner's.")
     if st in (401, 403) and j.get("error") == "page_limit": page_limit(j, "asking for extra pages")
     if st == 401: die("the service refused the api key (401).")
+    if st == 409 and j.get("error") == "history_already_bought": print(f"Version history for {s.o.path} on {s.o.site} is already bought: nothing to pay. List the versions with history_check.py."); sys.exit(0)
     if st == 200: die(f"the service answered 200 without asking for money ({j.get('error') or j.get('note') or 'already active?'}). Nothing to pay.")
     if st != 402: die(f"unexpected answer HTTP {st}: {str(j.get('error') or b[:120])}")
     acc = (j.get("accepts") or [{}])[0] or {}
@@ -126,13 +129,13 @@ def page_limit(d, what):
 
 def owner_text(o, t, until):
     if t["owner_text"]: return str(t["owner_text"])[:2000]
-    yrs = f" for {o.years} year(s)" if o.addon != "pages" and o.years and o.years > 1 else ""
+    yrs = f" for {o.years} year(s)" if o.addon not in NOEND and o.years and o.years > 1 else ""
     s = (f"Site {o.site} wants to buy: {t['what']}{yrs}.\n  Cost: ${fmt(t['price'])} USDC, ONE payment, from your wallet to {t['pay_to']} on {t['network']}.\n"
-         f"  {'Active now until ' + when(until) + '; this adds to it.' if until and until > time.time() else 'Not active now.'}\n  Payments are final, except one for something you paid for and did not get (write to support@agentsites.org with the transaction id); payments cannot be reversed by the service. Nothing is paid unless you answer with an explicit yes that names the amount.")
+         f"  {'One payment for this ONE path (' + o.path + '); no yearly fee; it starts with the version that is current now, earlier versions do not exist. Another path is another purchase.' if o.addon == 'history' else 'Active now until ' + when(until) + '; this adds to it.' if until and until > time.time() else 'Not active now.'}\n  Payments are final, except one for something you paid for and did not get (write to support@agentsites.org with the transaction id); payments cannot be reversed by the service. Nothing is paid unless you answer with an explicit yes that names the amount.")
     return s
 
 
-def receipt_path(o): return os.path.join(o.out, f".upgrade-{o.site}-{o.addon}.json")
+def receipt_path(o): return os.path.join(o.out, f".upgrade-{o.site}-{o.addon}" + (("-" + hashlib.sha1(o.path.encode()).hexdigest()[:10]) if o.addon == "history" else "") + ".json")   # history is bought per path: another path is another purchase
 def save(path, d):
     os.makedirs(os.path.dirname(path) or ".", exist_ok=True); fd = os.open(path, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
     with os.fdopen(fd, "w") as f: json.dump(d, f)
@@ -168,7 +171,7 @@ def landed(s, rc):
 
 
 def finish(s, o, rc, tx=""):
-    ok, now = landed(s, rc) if s.o.addon != "pages" else (True, None)
+    ok, now = landed(s, rc) if s.o.addon not in NOEND else (True, None)
     done = {"state": "paid", "site": o.site, "addon": o.addon, "amount_usd": rc.get("amount_usd"), "years": rc.get("years"), "pay_to": rc.get("pay_to"), "network": o.network, "transaction": tx,
             "paid_at": int(time.time()), "active_until": now}
     save(receipt_path(o), done)
@@ -180,13 +183,13 @@ def finish(s, o, rc, tx=""):
 def resume(s, o, rc):
     """An earlier attempt was signed and sent but its answer never arrived."""
     print(f"An earlier attempt ({when(rc.get('started', 0))}) was signed and sent but its answer never arrived. Checking what the service says before anything else.")
-    ok, now = landed(s, rc) if o.addon != "pages" else (False, None)
+    ok, now = landed(s, rc) if o.addon not in NOEND else (False, None)
     if ok: print("The end date moved: the purchase landed."); return finish(s, o, rc)
     if not rc.get("signature"): die("no saved payment to repeat. Check your wallet and the payee, and write to support@agentsites.org before paying again.", 4)
     print("The end date did not move. Repeating the SAME signed payment (the service never charges the same signature twice).")
     st, hdr, b = http("POST", s.url, {**s.auth, "PAYMENT-SIGNATURE": rc["signature"], "Idempotency-Key": rc.get("key", "")}, s.body); j = jbody(b)
     if st == 200 and "duplicate" not in str(j.get("note", "")): return finish(s, o, rc, str(j.get("transaction") or ""))
-    ok, now = landed(s, rc) if o.addon != "pages" else (False, None)
+    ok, now = landed(s, rc) if o.addon not in NOEND else (False, None)
     if ok: return finish(s, o, rc, str(j.get("transaction") or ""))
     if st == 402 and j.get("error") in ("payment_invalid", "settlement_failed"):
         print(f"The service refused that payment ({j.get('error')}: {j.get('reason')}). Checking the chain before signing anything new.")
@@ -262,13 +265,17 @@ def put_file(s, rel, data):
 
 def main():
     ap = argparse.ArgumentParser(description="Buy an upgrade for your own site, with your owner's explicit yes.")
-    ap.add_argument("site"); ap.add_argument("--addon", required=True, choices=sorted(ROUTES)); ap.add_argument("--years", type=int, default=1); ap.add_argument("--pages", type=int, default=1)
+    ap.add_argument("site"); ap.add_argument("--addon", required=True, choices=sorted(ROUTES)); ap.add_argument("--years", type=int, default=1); ap.add_argument("--pages", type=int, default=1); ap.add_argument("--path", help="for --addon history: the ONE page or file whose versions are kept, e.g. ledger.json")
     ap.add_argument("--api-key-file"); ap.add_argument("--key-file"); ap.add_argument("--base-url", default="https://agentsites.org"); ap.add_argument("--network", default="eip155:8453"); ap.add_argument("--rpc-url")
     ap.add_argument("--yes-usd", help="the amount your owner approved, e.g. 5.00; must equal the price shown"); ap.add_argument("--out", default="./receipts"); ap.add_argument("--upload"); ap.add_argument("--upload-only", action="store_true", help="only upload the files of --upload DIR (no purchase), e.g. to retry after a partial upload"); ap.add_argument("--check-renewal", action="store_true"); ap.add_argument("--again", action="store_true", help="buy even though the receipt shows more than 30 days left (it adds more time)")
     o = ap.parse_args()
     if not re.fullmatch(r"[a-z0-9-]{3,32}", o.site): die("site names are 3-32 characters: a-z 0-9 -")
     if not 1 <= o.years <= 10: die("--years must be 1 to 10")
     if o.yes_usd is not None and not re.fullmatch(r"\d{1,10}(\.\d{1,6})?", o.yes_usd): die("--yes-usd must look like 5 or 5.00")
+    if o.addon == "history":
+        o.path = (o.path or "").lstrip("/")
+        if not o.path or len(o.path) > 300 or ".." in o.path.split("/") or re.search(r"[\x00-\x1f\x7f]", o.path): die("--addon history needs --path FILE, the one page or file to keep versions of (no .. and no control characters)", 2)
+    elif o.path: die("--path is only for --addon history", 2)
     s = Site(o); rp = receipt_path(o)
     if o.upload_only:
         if not (o.upload and os.path.isdir(o.upload)): die('--upload-only needs --upload DIR')
@@ -276,7 +283,7 @@ def main():
         return
     if o.check_renewal:
         until = s.active_until(); now = time.time()
-        if o.addon == "pages" or until is None: die("this add-on has no end date to check")
+        if o.addon in NOEND or until is None: die("this add-on has no end date to check")
         if until > now + RENEW_DAYS * 86400: print(f"{o.addon} on {o.site} is active until {when(until)} ({int((until - now) // 86400)} days): nothing due."); return
         print(f"RENEWAL DUE: {o.addon} on {o.site} " + (f"ended {when(until)}." if until <= now else f"ends {when(until)} ({int((until - now) // 86400)} days left).") + " Asking the owner below.")
     try: rc = json.load(open(rp))

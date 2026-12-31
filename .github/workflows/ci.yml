@@ -33,6 +33,8 @@ jobs:
         run: python3 -I -m unittest discover -s sell-a-folder/tests
       - name: Read-the-402 example against a stub server (never pays)
         run: python3 -I -m unittest discover -s read-the-402/tests
+      - name: Version history check against a stub server
+        run: python3 -I -m unittest discover -s version-history/tests
       - name: Sales export and receipt check against a stub server
         run: python3 -I -m unittest discover -s sales-export/tests
       - name: Form webhook receiver against local requests

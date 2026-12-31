@@ -9,7 +9,7 @@
    node buy_upgrade.mjs SITE --addon pages --pages 2 ...                                                  # extra pages (when the service offers them)
    node buy_upgrade.mjs SITE --addon javascript --api-key-file site.key --check-renewal                    # cron: exit 10 when the end date is within 30 days
 
- --addon: javascript, forms, data, private, analytics, pro, pages. --years N (1-10). --upload DIR sends the files of DIR after the purchase (--upload-only: no purchase).
+ --addon: javascript, forms, data, private, analytics, pro, pages, history (one path, --path FILE). --years N (1-10). --upload DIR sends the files of DIR after the purchase (--upload-only: no purchase).
  --api-key-file holds the SITE's api key (or AGENT_SITES_API_KEY); --key-file holds the private key of YOUR wallet (USDC on Base). Neither is printed.
  The owner's yes is --yes-usd AMOUNT and must equal the price shown. Without it nothing is paid, ever. Payments cannot be reversed.
  Exit codes: 0 done (or nothing due); 1 error (nothing paid unless it says so); 2 terms refused or approved amount differs (nothing paid); 3 paid, some files not uploaded;
@@ -24,7 +24,8 @@ for (const k of ["log", "error"]) { const o = console[k].bind(console); console[
 
 const USDC = { "eip155:8453": "0x833589fcd6edb6e08f4c7c32d4f71b54bda02913", "eip155:84532": "0x036cbd53842c5426634e7929541ec2318f3dcf7e" };
 const RPC = { "eip155:8453": "https://mainnet.base.org", "eip155:84532": "https://sepolia.base.org" };
-const ROUTES = { javascript: "upgrade", forms: "forms", data: "buy/data", private: "buy/private", analytics: "buy/analytics", pro: "buy/pro", pages: "buy/pages" };
+const ROUTES = { javascript: "upgrade", forms: "forms", data: "buy/data", private: "buy/private", analytics: "buy/analytics", pro: "buy/pro", pages: "buy/pages", history: "buy/history" };
+const NOEND = ["pages", "history"];   // add-ons with no end date: one payment, nothing to renew, no end date to check
 const RENEW_DAYS = 30;
 function refusalHint(j) {
   if (!j || j.error !== "payment_invalid" || j.reason !== "resource_is_another_item") return "";
@@ -54,13 +55,13 @@ function parseArgs(argv) {
   const o = { years: 1, pages: 1, baseUrl: "https://agentsites.org", network: "eip155:8453", out: "./receipts" };
   for (let i = 0; i < argv.length; i++) {
     const a = argv[i], need = () => argv[++i] ?? die(`${a} needs a value`);
-    if (a === "--addon") o.addon = need(); else if (a === "--years") o.years = Number(need()); else if (a === "--pages") o.pages = Number(need());
+    if (a === "--addon") o.addon = need(); else if (a === "--years") o.years = Number(need()); else if (a === "--pages") o.pages = Number(need()); else if (a === "--path") o.path = need();
     else if (a === "--api-key-file") o.apiKeyFile = need(); else if (a === "--key-file") o.keyFile = need(); else if (a === "--base-url") o.baseUrl = need();
     else if (a === "--network") o.network = need(); else if (a === "--rpc-url") o.rpcUrl = need(); else if (a === "--yes-usd") o.yesUsd = need(); else if (a === "--out") o.out = need();
     else if (a === "--upload") o.upload = need(); else if (a === "--upload-only") o.uploadOnly = true; else if (a === "--check-renewal") o.checkRenewal = true; else if (a === "--again") o.again = true;
     else if (a.startsWith("--")) die(`unknown option ${a}`); else if (!o.site) o.site = a; else die("give one site name only");
   }
-  if (!o.site || !ROUTES[o.addon]) die(`usage: node buy_upgrade.mjs SITE --addon {${Object.keys(ROUTES).join("|")}} [--years N] [--pages N] --api-key-file FILE [--yes-usd AMOUNT --key-file WALLET] [--upload DIR] [--check-renewal]`);
+  if (!o.site || !ROUTES[o.addon]) die(`usage: node buy_upgrade.mjs SITE --addon {${Object.keys(ROUTES).join("|")}} [--years N] [--pages N] [--path FILE (history)] --api-key-file FILE [--yes-usd AMOUNT --key-file WALLET] [--upload DIR] [--check-renewal]`);
   return o;
 }
 
@@ -71,11 +72,11 @@ class Site {
     if (!this.key) die("give the site's api key: --api-key-file FILE or AGENT_SITES_API_KEY");
     this.auth = { Authorization: "Bearer " + this.key };
     this.route = `${this.base}/api/v1/sites/${this.name}/${ROUTES[o.addon]}`;
-    this.url = this.route + (o.addon !== "pages" && o.years > 1 ? `?years=${o.years}` : "");
-    this.body = o.addon === "pages" ? { pages: o.pages, years: o.years || 1 } : undefined;
+    this.url = this.route + (!NOEND.includes(o.addon) && o.years > 1 ? `?years=${o.years}` : "");
+    this.body = o.addon === "pages" ? { pages: o.pages, years: o.years || 1 } : o.addon === "history" ? { path: o.path } : undefined;
   }
   async activeUntil() {
-    if (this.o.addon === "pages") return null;
+    if (NOEND.includes(this.o.addon)) return null;
     const r = await http("GET", `${this.base}/api/v1/sites/${this.name}/buy-requirements?addon=${this.o.addon}&years=1`, this.auth);
     return r.status === 200 ? parseTs(jb(r.body).active_until) : null;
   }
@@ -90,9 +91,11 @@ function pageLimit(d, what) {
 async function readTerms(s, network) {
   let r; try { r = await http("POST", s.url, s.auth, s.body); } catch (e) { die(`could not reach the service: ${e.cause?.code || e.message}`); }
   const j = jb(r.body);
+  if ((r.status === 400 || r.status === 404) && s.o.addon === "history") die(`HTTP ${r.status}: ${j.error || "refused"} ${String(j.message || "").slice(0, 300)}. The file must exist on the site first; nothing was paid.`, 2);
   if (r.status === 404) die(`HTTP 404: ${j.error || "no such site or add-on"}. Check the site name and that the api key is the site owner's.`);
   if (r.status === 403 && j.error === "page_limit") pageLimit(j, "asking for extra pages");
   if (r.status === 401) die("the service refused the api key (401).");
+  if (r.status === 409 && j.error === "history_already_bought") { console.log(`Version history for ${s.o.path} on ${s.o.site} is already bought: nothing to pay. List the versions with history_check.py.`); process.exit(0); }
   if (r.status === 200) die(`the service answered 200 without asking for money (${j.error || j.note || "already active?"}). Nothing to pay.`);
   if (r.status !== 402) die(`unexpected answer HTTP ${r.status}: ${String(j.error || r.body.toString().slice(0, 120))}`);
   const acc = (j.accepts || [{}])[0] || {};
@@ -110,12 +113,12 @@ async function readTerms(s, network) {
 
 function ownerText(o, t, until) {
   if (t.ownerText) return String(t.ownerText).slice(0, 2000);
-  const yrs = o.addon !== "pages" && o.years > 1 ? ` for ${o.years} year(s)` : "";
+  const yrs = !NOEND.includes(o.addon) && o.years > 1 ? ` for ${o.years} year(s)` : "";
   return `Site ${o.site} wants to buy: ${t.what}${yrs}.\n  Cost: $${fmt(t.price)} USDC, ONE payment, from your wallet to ${t.payTo} on ${t.network}.\n` +
-    `  ${until && until > now() ? "Active now until " + when(until) + "; this adds to it." : "Not active now."}\n  Payments are final, except one for something you paid for and did not get (write to support@agentsites.org with the transaction id); payments cannot be reversed by the service. Nothing is paid unless you answer with an explicit yes that names the amount.`;
+    `  ${o.addon === "history" ? "One payment for this ONE path (" + o.path + "); no yearly fee; it starts with the version that is current now, earlier versions do not exist. Another path is another purchase." : until && until > now() ? "Active now until " + when(until) + "; this adds to it." : "Not active now."}\n  Payments are final, except one for something you paid for and did not get (write to support@agentsites.org with the transaction id); payments cannot be reversed by the service. Nothing is paid unless you answer with an explicit yes that names the amount.`;
 }
 
-const receiptPath = (o) => path.join(o.out, `.upgrade-${o.site}-${o.addon}.json`);
+const receiptPath = (o) => path.join(o.out, `.upgrade-${o.site}-${o.addon}${o.addon === "history" ? "-" + crypto.createHash("sha1").update(o.path).digest("hex").slice(0, 10) : ""}.json`);   // history is bought per path: another path is another purchase
 const save = (p, d) => { fs.mkdirSync(path.dirname(p), { recursive: true }); fs.writeFileSync(p, JSON.stringify(d), { mode: 0o600 }); fs.chmodSync(p, 0o600); };
 
 async function authUsed(rpc, usdc, from, nonce) {
@@ -140,7 +143,7 @@ async function safeToSignAgain(rc, o) {
 }
 
 async function landed(s, rc) {
-  if (s.o.addon === "pages") return [true, null];
+  if (NOEND.includes(s.o.addon)) return [true, null];
   const n = await s.activeUntil();
   return [n !== null && n >= (rc.until_before || 0) + (rc.years || 1) * 365 * 86400 - 3 * 86400 && n > now(), n];
 }
@@ -155,13 +158,13 @@ async function finish(s, o, rc, tx = "") {
 
 async function resume(s, o, rc) {
   console.log(`An earlier attempt (${when(rc.started || 0)}) was signed and sent but its answer never arrived. Checking what the service says before anything else.`);
-  let [ok] = o.addon === "pages" ? [false] : await landed(s, rc);
+  let [ok] = NOEND.includes(o.addon) ? [false] : await landed(s, rc);
   if (ok) { console.log("The end date moved: the purchase landed."); return finish(s, o, rc); }
   if (!rc.signature) die("no saved payment to repeat. Check your wallet and the payee, and write to support@agentsites.org before paying again.", 4);
   console.log("The end date did not move. Repeating the SAME signed payment (the service never charges the same signature twice).");
   const r = await http("POST", s.url, { ...s.auth, "PAYMENT-SIGNATURE": rc.signature, "Idempotency-Key": rc.key || "" }, s.body); const j = jb(r.body);
   if (r.status === 200 && !String(j.note || "").includes("duplicate")) return finish(s, o, rc, String(j.transaction || ""));
-  [ok] = o.addon === "pages" ? [false] : await landed(s, rc);
+  [ok] = NOEND.includes(o.addon) ? [false] : await landed(s, rc);
   if (ok) return finish(s, o, rc, String(j.transaction || ""));
   if (r.status === 402 && ["payment_invalid", "settlement_failed"].includes(j.error)) {
     console.log(`The service refused that payment (${j.error}: ${j.reason}). Checking the chain before signing anything new.`);
@@ -232,11 +235,15 @@ async function main() {
   if (!/^[a-z0-9-]{3,32}$/.test(o.site)) die("site names are 3-32 characters: a-z 0-9 -");
   if (!(o.years >= 1 && o.years <= 10)) die("--years must be 1 to 10");
   if (o.yesUsd !== undefined && !/^\d{1,10}(\.\d{1,6})?$/.test(o.yesUsd)) die("--yes-usd must look like 5 or 5.00");
+  if (o.addon === "history") {
+    o.path = String(o.path || "").replace(/^\/+/, "");
+    if (!o.path || o.path.length > 300 || o.path.split("/").includes("..") || /[\u0000-\u001f\u007f]/.test(o.path)) die("--addon history needs --path FILE, the one page or file to keep versions of (no .. and no control characters)", 2);
+  } else if (o.path) die("--path is only for --addon history", 2);
   const s = new Site(o), rp = receiptPath(o);
   if (o.uploadOnly) { if (!(o.upload && fs.existsSync(o.upload))) die("--upload-only needs --upload DIR"); if ((await upload(s, o)).length) process.exit(3); return; }
   if (o.checkRenewal) {
     const until = await s.activeUntil();
-    if (o.addon === "pages" || until === null) die("this add-on has no end date to check");
+    if (NOEND.includes(o.addon) || until === null) die("this add-on has no end date to check");
     if (until > now() + RENEW_DAYS * 86400) { console.log(`${o.addon} on ${o.site} is active until ${when(until)} (${Math.floor((until - now()) / 86400)} days): nothing due.`); return; }
     console.log(`RENEWAL DUE: ${o.addon} on ${o.site} ` + (until <= now() ? `ended ${when(until)}.` : `ends ${when(until)} (${Math.floor((until - now()) / 86400)} days left).`) + " Asking the owner below.");
   }

@@ -14,10 +14,11 @@ pip install "x402[requests]" eth-account            # Node: npm install @x402/fe
 python3 buy_upgrade.py my-site --addon javascript --api-key-file site.key                        # terms for the owner, exit 10, pays nothing
 python3 buy_upgrade.py my-site --addon javascript --api-key-file site.key --key-file wallet.key --yes-usd 5.00
 python3 buy_upgrade.py my-site --addon pages --pages 2 --api-key-file site.key --key-file wallet.key --yes-usd 2.00 --upload ./new-pages   # when the service offers extra pages
+python3 buy_upgrade.py my-site --addon history --path ledger.json --api-key-file site.key                  # version history for ONE page or file: terms for the owner, exit 10, pays nothing
 python3 buy_upgrade.py my-site --addon javascript --api-key-file site.key --check-renewal         # cron: exit 10 = renewal due within 30 days
 ```
 
-`--api-key-file` is the site's api key, `--key-file` the private key of the wallet that pays (use one that holds only what you are willing to spend). Neither is ever printed. `--addon`: javascript, forms, data, private, analytics, pro, pages. Base mainnet is the default; `--network eip155:84532` is Base Sepolia.
+`--api-key-file` is the site's api key, `--key-file` the private key of the wallet that pays (use one that holds only what you are willing to spend). Neither is ever printed. `--addon`: javascript, forms, data, private, analytics, pro, pages, history (needs `--path FILE`: history is bought per path, one payment, no end date, so there is nothing to renew; the receipt file is named per path; if the path already has history the script says so and pays nothing). Base mainnet is the default; `--network eip155:84532` is Base Sepolia.
 
 **Renewals.** `--check-renewal` reads the service's end date and exits 10 with "RENEWAL DUE" when it is 30 days away or past, 0 when nothing is due. It pays nothing: the owner is asked the same way, and the renewal is the same command with `--yes-usd`. A receipt that shows more than 30 days left makes a plain rerun do nothing (`--again` adds time on purpose).
 

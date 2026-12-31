@@ -81,6 +81,11 @@ class T2(unittest.TestCase):
         self.assertIn("nothing was charged", h); self.assertIn("https://a.agentsites.org/x/", h); self.assertIn("https://b.agentsites.org/y/", h); self.assertNotIn("\x1b", h)
         self.assertEqual(m.refusal_hint({"error": "payment_invalid", "reason": "amount"}), ""); self.assertEqual(m.refusal_hint("x"), "")
         self.assertIn("refusalHint", open(os.path.join(d, "buy_upgrade.mjs")).read())
+    def test_history_needs_a_path_and_path_is_only_for_history(self):
+        rc, out = run("--addon", "history"); self.assertEqual(rc, 2, out); self.assertIn("--path", out)
+        rc, out = run("--path", "x.json"); self.assertEqual(rc, 2, out)
+        rc, out = run("--addon", "history", "--path", "../x"); self.assertEqual(rc, 2, out)
+        self.assertTrue(all(sig is None for _, sig in STATE["posts"]))
 
 
 if __name__ == "__main__": unittest.main()
