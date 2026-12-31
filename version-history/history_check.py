@@ -81,10 +81,14 @@ def main(argv=None):
         else: print(f"  version {n}: DIFFERENT (served bytes hash to {got}, the list says {want})"); bad = 1
     if a.fetch is not None and not any(v.get("n") == a.fetch for v in vs): print(f"history_check: no version {a.fetch} in the list.", file=sys.stderr); return 3
     if a.current:
-        cur = d.get("current") or {}; want = str(cur.get("sha256", "")); url = f"{site}/{urllib.parse.quote(a.path.lstrip('/'))}"   # always the address you gave, never one the list names
-        st, b = get(url)
-        if st == 200 and sha(b) == want: print("  current: match")
-        else: print(f"  current: DIFFERENT or unreadable (HTTP {st}). A free HTML page carries a footer, so only JSON, text and other files can match."); bad = 1
+        url = f"{site}/{urllib.parse.quote(a.path.lstrip('/'))}"   # always the address you gave, never one the list names
+        def same(lst):
+            st, b = get(url); return st, st == 200 and sha(b) == str((lst.get("current") or {}).get("sha256", ""))
+        st, ok = same(d); again = False
+        if not ok:   # the owner may have saved the file between reading the list and reading the file: read both once more before calling it a difference
+            st, ok = same(read_list(site, a.path)); again = True
+        if ok: print("  current: match" + (" (the file was saved while this ran; the second read of the list and the file agree)" if again else ""))
+        else: print(f"  current: DIFFERENT or unreadable (HTTP {st}), also on a second read. A free HTML page carries a footer, so only JSON, text and other files can match."); bad = 1
     return 1 if bad else 0
 
 

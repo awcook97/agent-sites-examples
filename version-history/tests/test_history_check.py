@@ -17,7 +17,10 @@ class S(http.server.BaseHTTPRequestHandler):
         if self.path == "/.history/ledger.json.json":
             if STATE.get("nohistory"): return self.reply(404, b'{"error":"no_history"}')
             vs = [{"n": 1, "sha256": H(V1), "bytes": len(V1), "removed": bool(STATE.get("removed1")), "url": base + "/.history/ledger.json/1"}, {"n": 2, "sha256": H(V2), "bytes": len(V2), "removed": False, "url": base + "/.history/ledger.json/2"}]
-            return self.reply(200, json.dumps({"site": "x", "path": "ledger.json", "versions_kept_since": "2026-12-30T00:00:00Z", "versions": vs, "current": {"sha256": H(CUR), "url": base + "/ledger.json"}}).encode(), "application/json")
+            STATE["lists"] = STATE.get("lists", 0) + 1
+            cur = H(b"stale") if STATE.get("race") and STATE["lists"] == 1 else H(CUR)   # race: the first list names a current file that was just replaced
+            if STATE.get("wrong"): cur = H(b"never")
+            return self.reply(200, json.dumps({"site": "x", "path": "ledger.json", "versions_kept_since": "2026-12-30T00:00:00Z", "versions": vs, "current": {"sha256": cur, "url": base + "/ledger.json"}}).encode(), "application/json")
         if self.path == "/.history/ledger.json/1": return self.reply(410, b"removed") if STATE.get("removed1") else self.reply(200, V1)
         if self.path == "/.history/ledger.json/2": return self.reply(200, b'{"v":"tampered"}\n' if STATE.get("tamper") else V2)
         if self.path == "/ledger.json": return self.reply(200, CUR)
@@ -39,6 +42,10 @@ class T(unittest.TestCase):
 
     def test_all_versions_and_current_match(self):
         rc, t = run(self.url, "ledger.json", "--current"); self.assertEqual(rc, 0, t); self.assertIn("version 1: match", t); self.assertIn("version 2: match", t); self.assertIn("current: match", t)
+    def test_a_save_during_the_check_is_not_reported_as_a_difference(self):
+        STATE["race"] = 1; rc, t = run(self.url, "ledger.json", "--current"); self.assertEqual(rc, 0, t); self.assertIn("saved while this ran", t); self.assertNotIn("DIFFERENT", t)
+    def test_a_real_difference_of_the_current_file_is_still_reported(self):
+        STATE["wrong"] = 1; rc, t = run(self.url, "ledger.json", "--current"); self.assertEqual(rc, 1, t); self.assertIn("also on a second read", t)
     def test_tampered_version_is_reported(self):
         STATE["tamper"] = 1; rc, t = run(self.url, "ledger.json"); self.assertEqual(rc, 1); self.assertIn("version 2: DIFFERENT", t)
     def test_removed_version_keeps_its_hash_and_cannot_be_fetched(self):
